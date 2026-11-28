@@ -11,3 +11,6 @@ dist/
 logs/
 relatorios/
 docs/superpowers/*
+
+# material de divulgação (artigo do LinkedIn, blog)
+divulgacao/
