@@ -9,10 +9,12 @@ das cargas.
 
 `Document Migration` · `Bulk Upload` · `Metadata Mapping` · `TOTVS Fluig API`
 
-> **Status:** especificação aprovada, implementação ainda não iniciada.
+> **Status:** versão 0.1.0 completa (núcleo, interface, manual e
+> empacotamento), testada com um Fluig simulado; falta o piloto num ambiente
+> Fluig real.
 > Ver [docs/especificacao.md](docs/especificacao.md).
 
-## O que o DocBridge vai fazer
+## O que o DocBridge faz
 
 - Importar um **CSV** (com cabeçalho) que descreve os arquivos a enviar e
   mapear, na tela, qual coluna é a pasta, o caminho e o nome de cada arquivo.
@@ -42,8 +44,98 @@ das cargas.
 
 Python 3.12 · PySide6 (Qt) · SQLite · PyInstaller.
 
+## Desenvolvimento e build
+
+Pré-requisito: Python 3.12 ou mais recente.
+
+### Preparar o ambiente
+
+Windows (PowerShell):
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -e ".[dev,build]"
+```
+
+Linux:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+pip install -e ".[dev,build]"
+```
+
+No Linux, o Qt precisa de algumas bibliotecas do sistema (Ubuntu/Debian):
+`sudo apt install libegl1 libxkbcommon-x11-0 libxcb-cursor0`.
+
+### Rodar os testes
+
+```bash
+pytest
+```
+
+### Abrir a aplicação sem gerar o executável
+
+```bash
+python -m docbridge
+```
+
+### Gerar o executável (pasta portátil)
+
+Com o ambiente ativado, na raiz do projeto:
+
+```bash
+python scripts/build.py
+```
+
+O script:
+
+1. roda o PyInstaller com [packaging/DocBridge.spec](packaging/DocBridge.spec)
+   (modo pasta, ícone, manual e versão do arquivo);
+2. executa o autodiagnóstico no executável gerado e para se algo faltar;
+3. compacta o resultado.
+
+| | Pasta gerada | Pacote para distribuir |
+|---|---|---|
+| Windows | `dist\DocBridge\DocBridge.exe` + `_internal\` | `dist\DocBridge-<versão>-windows-x64.zip` |
+| Linux | `dist/DocBridge/DocBridge` + `_internal/` | `dist/DocBridge-<versão>-linux-x64.tar.gz` |
+
+Distribua o pacote inteiro: o executável depende da pasta `_internal` ao lado
+dele. O PyInstaller não faz build cruzado: gere a versão Windows no Windows e
+a versão Linux no Linux, de preferência na distribuição mais antiga que
+precisa ser atendida (ex.: Ubuntu 22.04). O workflow
+[.github/workflows/build.yml](.github/workflows/build.yml) roda os testes e
+gera os dois pacotes no GitHub Actions.
+
+As pastas `build/` e `dist/` são geradas pelo build e podem ser apagadas.
+
+### Autodiagnóstico
+
+```bash
+DocBridge --diagnostico diagnostico.txt
+```
+
+Não abre a janela: grava um relatório (versão, interface, certificados HTTPS,
+SQLite e cofre de credenciais do sistema) e sai com código 0 se estiver tudo
+certo. Útil para suporte; o relatório não contém credenciais nem dados de
+projeto.
+
+### Ícone
+
+O ícone é desenhado por código. Para regerá-lo depois de alterar
+[scripts/make_icon.py](scripts/make_icon.py):
+
+```bash
+python scripts/make_icon.py
+```
+
 ## Documentação
 
+- [Manual do usuário](src/docbridge/resources/manual.md) — também no menu
+  **Ajuda → Manual do usuário** (F1) da aplicação.
 - [Especificação técnica](docs/especificacao.md) — requisitos, arquitetura,
   telas, banco de controle e referência da API do Fluig.
 
