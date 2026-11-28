@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,7 +7,8 @@ name = "docbridge"
 version = "0.1.0"
 description = "Mass Document Migration Tool for TOTVS Fluig"
 requires-python = ">=3.12"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = [
   "requests>=2.31",
   "requests-oauthlib>=1.3",
@@ -21,9 +22,13 @@ docbridge = "docbridge.app:main"
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "responses>=0.25", "pytest-qt>=4.4"]
+build = ["pyinstaller>=6.10"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+docbridge = ["resources/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

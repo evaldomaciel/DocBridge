@@ -4,7 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from PySide6.QtCore import QSettings, Qt
-from PySide6.QtGui import QAction, QCloseEvent
+from PySide6.QtGui import QAction, QCloseEvent, QKeySequence
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
@@ -22,6 +22,7 @@ from docbridge import __version__
 from docbridge.conflicts import pending_conflicts
 from docbridge.history import is_network_path
 from docbridge.ui.dialogs import PROJECT_FILTER, Dialogs
+from docbridge.ui.help import ManualDialog
 from docbridge.ui.session import Session
 from docbridge.ui.tasks import TaskRunner
 from docbridge.ui.widgets import Page, help_label
@@ -129,6 +130,7 @@ class MainWindow(QMainWindow):
             self.steps.addItem(QListWidgetItem(f"{index + 1}. {page.title}"))
         self.steps.currentRowChanged.connect(self._step_clicked)
         self.tasks.busy_changed.connect(lambda _busy: self.refresh_nav())
+        self.manual_dialog: ManualDialog | None = None
         self._build_menu()
         self.refresh_nav()
 
@@ -153,6 +155,10 @@ class MainWindow(QMainWindow):
         project.addSeparator()
         project.addAction(quit_action)
         help_menu = self.menuBar().addMenu("A&juda")
+        self.manual_action = QAction("&Manual do usuário", self)
+        self.manual_action.setShortcut(QKeySequence("F1"))
+        self.manual_action.triggered.connect(self.show_manual)
+        help_menu.addAction(self.manual_action)
         about = QAction("&Sobre o DocBridge", self)
         about.triggered.connect(self.about)
         help_menu.addAction(about)
@@ -164,6 +170,13 @@ class MainWindow(QMainWindow):
             action.triggered.connect(lambda _checked=False, p=path: self.load_project(p))
         if not self.recent.paths():
             self.recent_menu.addAction("(nenhum)").setEnabled(False)
+
+    def show_manual(self) -> None:
+        if self.manual_dialog is None:
+            self.manual_dialog = ManualDialog(self)
+        self.manual_dialog.show()
+        self.manual_dialog.raise_()
+        self.manual_dialog.activateWindow()
 
     def about(self) -> None:
         self.dialogs.info(
