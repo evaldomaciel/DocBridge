@@ -101,3 +101,18 @@ def test_advance_saves_parameters_and_starts_new_import(page, ui_session, qtbot)
     assert signal.args == [1]
     assert ui_session.settings.upload_limit_bytes == 50 * 1024 * 1024
     assert ui_session.carga_id is None
+
+
+def test_vault_unavailable_keeps_credentials_in_memory(page, ui_session, dialogs, monkeypatch, fake_fluig):
+    """Linux sem GNOME Keyring/KWallet: "Lembrar" falha, mas a conexão segue com as chaves só na memória."""
+    import keyring
+    from keyring.backends import fail
+
+    keyring.set_keyring(fail.Keyring())
+    fill(page)
+    page.remember.setChecked(True)
+    page.test_connection()
+    assert ui_session.creds == CREDS
+    assert not page.remember.isChecked()
+    assert dialogs.last("warning")[1] == "Cofre do sistema indisponível"
+    assert page.can_advance()

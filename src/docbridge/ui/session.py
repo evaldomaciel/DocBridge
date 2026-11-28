@@ -94,16 +94,24 @@ class Session:
         except keyring.errors.KeyringError:
             return None
 
-    def set_credentials(self, creds: Credentials, *, remember_them: bool) -> None:
-        """Credenciais ficam na memória; com remember_them, também no cofre do sistema (P35)."""
+    def set_credentials(self, creds: Credentials, *, remember_them: bool) -> bool:
+        """Credenciais ficam na memória; com remember_them, também no cofre do sistema (P35).
+
+        Devolve False se o cofre não pôde guardar (ex.: Linux sem GNOME Keyring/KWallet): as chaves
+        continuam valendo nesta sessão, só na memória.
+        """
         assert self.settings is not None and self.events is not None
         self.creds = creds
         self.client = self.client_factory(self.settings, creds, self.events)
         self.connection = None
-        if remember_them:
-            remember(self.settings.project_id, creds)
-        else:
+        if not remember_them:
             self.forget_credentials()
+            return True
+        try:
+            remember(self.settings.project_id, creds)
+        except keyring.errors.KeyringError:
+            return False
+        return True
 
     def forget_credentials(self) -> None:
         assert self.settings is not None

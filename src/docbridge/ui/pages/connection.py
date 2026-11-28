@@ -151,7 +151,13 @@ class ConnectionPage(Page):
             self.dialogs.error("Credenciais incompletas", "Preencha as quatro chaves OAuth: consumer key/secret e token/secret.")
             return
         self.save_params()
-        self.session.set_credentials(creds, remember_them=self.remember.isChecked())
+        if not self.session.set_credentials(creds, remember_them=self.remember.isChecked()):
+            self.remember.setChecked(False)
+            self.dialogs.warning(
+                "Cofre do sistema indisponível",
+                "Não foi possível guardar as credenciais no cofre do sistema operacional (no Linux, GNOME Keyring "
+                "ou KWallet). Elas ficam só na memória e serão pedidas de novo na próxima abertura do projeto.",
+            )
         self.result.setText("Testando a conexão…")
         self.test_button.setEnabled(False)
         self.tasks.run(self.session.test_connection, self._tested, self._failed)
