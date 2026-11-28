@@ -83,9 +83,10 @@ pytest
 python -m docbridge
 ```
 
-### Gerar o executável (pasta portátil)
+### Gerar o executável e o `.zip` para distribuir
 
-Com o ambiente ativado, na raiz do projeto:
+Com o ambiente ativado, na raiz do projeto, um único comando gera o
+executável **e** o pacote compactado:
 
 ```bash
 python scripts/build.py
@@ -96,19 +97,51 @@ O script:
 1. roda o PyInstaller com [packaging/DocBridge.spec](packaging/DocBridge.spec)
    (modo pasta, ícone, manual e versão do arquivo);
 2. executa o autodiagnóstico no executável gerado e para se algo faltar;
-3. compacta o resultado.
+3. compacta a pasta gerada no pacote para distribuir.
+
+No fim, ele mostra onde gravou cada coisa:
+
+```text
+Pasta: C:\Projetos\Python\DocBridge\dist\DocBridge (128 MB)
+Pacote: C:\Projetos\Python\DocBridge\dist\DocBridge-0.1.0-windows-x64.zip (53 MB)
+```
 
 | | Pasta gerada | Pacote para distribuir |
 |---|---|---|
 | Windows | `dist\DocBridge\DocBridge.exe` + `_internal\` | `dist\DocBridge-<versão>-windows-x64.zip` |
 | Linux | `dist/DocBridge/DocBridge` + `_internal/` | `dist/DocBridge-<versão>-linux-x64.tar.gz` |
 
-Distribua o pacote inteiro: o executável depende da pasta `_internal` ao lado
-dele. O PyInstaller não faz build cruzado: gere a versão Windows no Windows e
-a versão Linux no Linux, de preferência na distribuição mais antiga que
-precisa ser atendida (ex.: Ubuntu 22.04). O workflow
-[.github/workflows/build.yml](.github/workflows/build.yml) roda os testes e
-gera os dois pacotes no GitHub Actions.
+Dentro do pacote fica a pasta `DocBridge/`, com o executável e a pasta
+`_internal`. Quem recebe só precisa descompactar e abrir o executável, sem
+instalar nada. Distribua o pacote inteiro: o executável não funciona sem a
+pasta `_internal` ao lado dele.
+
+**Só o executável, sem o pacote:** `python scripts/build.py --sem-pacote`.
+
+**Compactar à mão** a pasta `dist/DocBridge` já gerada (o resultado é o mesmo
+do script):
+
+```powershell
+# Windows (PowerShell)
+Compress-Archive -Path dist\DocBridge -DestinationPath dist\DocBridge-0.1.0-windows-x64.zip -Force
+```
+
+```bash
+# Linux (tar preserva a permissão de execução, que o zip pode perder)
+tar -czf dist/DocBridge-0.1.0-linux-x64.tar.gz -C dist DocBridge
+```
+
+**Nova versão:** altere `__version__` em
+[src/docbridge/__init__.py](src/docbridge/__init__.py) e `version` em
+[pyproject.toml](pyproject.toml); o nome do pacote e a versão do `.exe`
+acompanham.
+
+**Windows e Linux:** o PyInstaller não faz build cruzado. Gere o `.zip` do
+Windows no Windows e o `.tar.gz` do Linux no Linux, de preferência na
+distribuição mais antiga que precisa ser atendida (ex.: Ubuntu 22.04). O
+workflow [.github/workflows/build.yml](.github/workflows/build.yml) roda os
+testes e gera os dois pacotes no GitHub Actions: na execução do workflow,
+baixe-os em **Artifacts** (`DocBridge-Windows` e `DocBridge-Linux`).
 
 As pastas `build/` e `dist/` são geradas pelo build e podem ser apagadas.
 
