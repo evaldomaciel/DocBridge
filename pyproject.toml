@@ -21,7 +21,7 @@ dependencies = [
 docbridge = "docbridge.app:main"
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "responses>=0.25", "pytest-qt>=4.4"]
+dev = ["pytest>=8", "responses>=0.25", "pytest-qt>=4.5.0"]
 build = ["pyinstaller>=6.10"]
 
 [tool.setuptools.packages.find]
