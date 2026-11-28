@@ -4,11 +4,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
+from pathlib import Path
 from typing import Callable
+from urllib.parse import quote
 
 import requests
 from oauthlib.oauth1 import SIGNATURE_HMAC, SIGNATURE_TYPE_QUERY
 from requests_oauthlib import OAuth1
+from requests_toolbelt.multipart.encoder import MultipartEncoder
 
 HttpHook = Callable[[str, str, "int | None"], None]
 
@@ -149,3 +152,20 @@ class FluigClient:
             server = parsedate_to_datetime(response.headers["Date"])
             skew = (server - datetime.now(timezone.utc)).total_seconds()
         return ConnectionReport(clock_skew_s=skew, document_types=len(self.list_document_types()), topics=len(topics))
+
+    def upload_publish(self, folder_id: int, file_name: str, path: str | Path) -> dict:
+        with open(path, "rb") as handle:
+            encoder = MultipartEncoder(fields={"file": (file_name, handle, "application/octet-stream")})
+            response = self._request(
+                "POST",
+                f"/content-management/api/v2/documents/upload/{quote(file_name, safe='')}/{folder_id}/publish",
+                data=encoder,
+                headers={"Content-Type": encoder.content_type},
+            )
+        return response.json()
+
+    def edit_document(self, payload: dict) -> dict:
+        return self._request("POST", "/ecm/api/rest/ecm/documentPublisher/editDocument", json=payload).json()
+
+    def delete_document(self, document_id: int) -> None:
+        self._request("DELETE", f"/content-management/api/v2/documents/{document_id}")
