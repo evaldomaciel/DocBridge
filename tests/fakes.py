@@ -3,7 +3,12 @@ import threading
 import zlib
 from pathlib import Path
 
+import keyring
+import keyring.errors
+from keyring.backend import KeyringBackend
+
 from docbridge.fluig import FluigError
+from docbridge.fluig.client import ConnectionReport
 
 
 class FakeFluig:
@@ -101,3 +106,94 @@ class FakeFluig:
             if document_id not in self.docs:
                 raise FluigError(404, "{Documento com id {0} não foi encontrado.}", "DELETE")
             del self.docs[document_id]
+
+    # ---- leituras usadas pelas telas (Plano 2) ----------------------
+
+    document_types = [("Contratos", "Contratos"), ("Financeiro", "Financeiro")]
+    topics = [(1, "Geral"), (2, "Qualificação de Fornecedor")]
+
+    def check_connection(self):
+        with self._lock:
+            self.calls.append(("check",))
+            self._maybe_fail("check")
+            return ConnectionReport(clock_skew_s=0.4, document_types=len(self.document_types), topics=len(self.topics))
+
+    def list_document_types(self, rows=100):
+        with self._lock:
+            self.calls.append(("types",))
+            return list(self.document_types)
+
+    def list_topics(self):
+        with self._lock:
+            self.calls.append(("topics",))
+            return list(self.topics)
+
+    def probe_folder(self, folder_id):
+        with self._lock:
+            self.calls.append(("probe", folder_id))
+            self._maybe_fail("probe")
+            return sum(1 for d in self.docs.values() if d["parentDocumentId"] == folder_id)
+
+
+class MemoryKeyring(KeyringBackend):
+    """Cofre em memória: os testes nunca tocam no cofre real do sistema."""
+
+    priority = 1
+
+    def __init__(self):
+        super().__init__()
+        self.store = {}
+
+    def set_password(self, service, username, password):
+        self.store[(service, username)] = password
+
+    def get_password(self, service, username):
+        return self.store.get((service, username))
+
+    def delete_password(self, service, username):
+        if (service, username) not in self.store:
+            raise keyring.errors.PasswordDeleteError(username)
+        del self.store[(service, username)]
+
+
+class FakeDialogs:
+    """Respostas prontas para as caixas de diálogo; guarda tudo o que foi mostrado."""
+
+    def __init__(self):
+        self.messages: list[tuple[str, str, str]] = []
+        self.answers: list[bool] = []
+        self.files: list[str] = []
+        self.columns_choice: tuple[list[str], bool] | None = ([], True)
+        self.offered_columns: list[str] | None = None
+
+    def _show(self, kind, title, text):
+        self.messages.append((kind, title, text))
+
+    def info(self, title, text):
+        self._show("info", title, text)
+
+    def warning(self, title, text):
+        self._show("warning", title, text)
+
+    def error(self, title, text):
+        self._show("error", title, text)
+
+    def confirm(self, title, text):
+        self._show("confirm", title, text)
+        return self.answers.pop(0) if self.answers else True
+
+    def open_file(self, title, file_filter, start=""):
+        return self.files.pop(0) if self.files else None
+
+    def save_file(self, title, file_filter, start=""):
+        return self.files.pop(0) if self.files else None
+
+    def choose_columns(self, title, columns):
+        self.offered_columns = list(columns)
+        return self.columns_choice
+
+    def kinds(self):
+        return [m[0] for m in self.messages]
+
+    def last(self, kind):
+        return next(m for m in reversed(self.messages) if m[0] == kind)
