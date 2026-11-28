@@ -133,3 +133,13 @@ def test_busy_page_locks_navigation_and_close_asks(window, dialogs, tmp_path):
 def test_about(window, dialogs):
     window.about()
     assert dialogs.last("info")[1] == "Sobre o DocBridge"
+
+
+def test_pages_scroll_instead_of_squashing(window):
+    """RNF02: em 1366×768 ou menos, a tela ganha barra de rolagem em vez de espremer os campos."""
+    from PySide6.QtWidgets import QScrollArea
+
+    holder = window.pages_stack.widget(0)
+    assert isinstance(holder, QScrollArea)
+    assert holder.widget() is window.pages[0]
+    assert holder.widgetResizable()

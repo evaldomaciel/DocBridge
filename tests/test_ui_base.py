@@ -101,3 +101,29 @@ def test_fluig_message_says_what_to_do():
     assert "permissão" in fluig_message(FluigError(403, "", "GET"))
     assert "rede" in fluig_message(FluigError(None, "timeout", "GET"))
     assert fluig_message(ValueError("x")) == "x"
+
+
+def test_tables_sort_numbers_as_numbers_ascending(qtbot):
+    from PySide6.QtCore import Qt
+
+    from docbridge.ui.widgets import FilterProxy, RowsModel, make_table
+
+    model = RowsModel(["Linha", "Nome"])
+    proxy = FilterProxy()
+    proxy.setSourceModel(model)
+    table = make_table(proxy)
+    qtbot.addWidget(table)
+    model.set_rows([(9, "b"), (37, "a"), (4, None), (10, "c")])
+    assert [proxy.index(i, 0).data(Qt.UserRole) for i in range(4)] == [4, 9, 10, 37]
+    table.sortByColumn(1, Qt.AscendingOrder)
+    assert [proxy.index(i, 1).data() for i in range(4)] == ["", "a", "b", "c"]
+
+
+def test_table_columns_fit_their_contents(qtbot):
+    from docbridge.ui.widgets import MAX_COLUMN_WIDTH, RowsModel, make_table
+
+    model = RowsModel(["Nome", "Motivo"])
+    table = make_table(model)
+    qtbot.addWidget(table)
+    model.set_rows([("Certidão Negativa de Débitos Trabalhistas.pdf", "x"), ("y" * 300, "x")])
+    assert 150 < table.columnWidth(0) <= MAX_COLUMN_WIDTH

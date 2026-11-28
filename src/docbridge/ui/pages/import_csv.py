@@ -88,7 +88,7 @@ class ImportPage(Page):
 
         self.preview = RowsModel([])
         self.preview_table = make_table(self.preview)
-        self.preview_table.setMinimumHeight(140)
+        self.preview_table.setMinimumHeight(100)
         layout.addWidget(self.preview_table, 1)
 
         mapping = QGroupBox("Papel de cada coluna")

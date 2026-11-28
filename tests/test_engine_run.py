@@ -137,3 +137,16 @@ def test_second_run_resumes_only_what_is_missing(tmp_path, project):
     assert result.processed == 2
     assert result.counts == {"ENVIADO": 4}
     assert fake.count("upload") == 4
+
+
+def test_events_after_the_run_do_not_belong_to_it(tmp_path, project):
+    """Avisos da próxima importação e decisões de conflito não podem aparecer no histórico da carga anterior."""
+    from docbridge.history import carga_events
+
+    db, _, events = project
+    first = simple_load(tmp_path, project, files(2))
+    engine, _ = engine_for(project)
+    engine.run(first.carga_id, RunOptions(workers=1))
+    assert events.execucao_id is None
+    events.emit("INFO", "DEPOIS_DA_EXECUCAO", "evento de outra etapa")
+    assert "DEPOIS_DA_EXECUCAO" not in {e["tipo"] for e in carga_events(db, first.carga_id)}

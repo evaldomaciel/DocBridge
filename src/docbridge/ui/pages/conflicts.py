@@ -4,6 +4,7 @@ from __future__ import annotations
 from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QPushButton, QVBoxLayout
 
 from docbridge.conflicts import ConflictError, decide_conflicts, pending_conflicts
+from docbridge.progress import fmt_datetime
 from docbridge.ui.widgets import FilterProxy, Page, RowsModel, help_label, make_table, selected_source_rows, status_label
 
 HEADERS = ["Pasta", "Arquivo novo", "Já enviado como", "Enviado em", "Ação"]
@@ -56,7 +57,7 @@ class ConflictsPage(Page):
         self.decisions = {k: v for k, v in self.decisions.items() if k in ids}
         self.model.set_rows(
             [
-                [r["chave"], r["nome_original"], r["nome_existente"], r["enviado_em_existente"], LABELS[self.decisions.get(r["id"])]]
+                [r["chave"], r["nome_original"], r["nome_existente"], fmt_datetime(r["enviado_em_existente"]), LABELS[self.decisions.get(r["id"])]]
                 for r in rows
             ],
             keys=ids,

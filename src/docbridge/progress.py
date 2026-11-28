@@ -107,3 +107,15 @@ def fmt_bytes(n: float | None) -> str:
             return f"{value:.0f} {unit}" if unit == "B" else f"{value:.1f} {unit}"
         value /= 1024
     return f"{value:.1f} GB"
+
+
+def fmt_datetime(value: str | None) -> str:
+    """Data e hora gravadas no banco (ISO) no formato brasileiro, ex.: 28/11/2026 11:30:26."""
+    if not value:
+        return "—"
+    from datetime import datetime
+
+    try:
+        return datetime.fromisoformat(value).strftime("%d/%m/%Y %H:%M:%S")
+    except ValueError:
+        return value

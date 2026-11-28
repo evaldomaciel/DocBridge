@@ -6,6 +6,8 @@ from pathlib import Path
 from PySide6.QtCore import QSettings, Qt
 from PySide6.QtGui import QAction, QCloseEvent, QKeySequence
 from PySide6.QtWidgets import (
+    QFrame,
+    QScrollArea,
     QHBoxLayout,
     QLabel,
     QListWidget,
@@ -126,7 +128,11 @@ class MainWindow(QMainWindow):
             page.index = index
             page.go.connect(self.goto)
             page.changed.connect(self.refresh_nav)
-            self.pages_stack.addWidget(page)
+            holder = QScrollArea()  # RNF02: rola em telas pequenas em vez de espremer os campos
+            holder.setWidgetResizable(True)
+            holder.setFrameShape(QFrame.NoFrame)
+            holder.setWidget(page)
+            self.pages_stack.addWidget(holder)
             self.steps.addItem(QListWidgetItem(f"{index + 1}. {page.title}"))
         self.steps.currentRowChanged.connect(self._step_clicked)
         self.tasks.busy_changed.connect(lambda _busy: self.refresh_nav())

@@ -118,3 +118,12 @@ def test_formatters():
     assert fmt_bytes(512) == "512 B"
     assert fmt_bytes(1536) == "1.5 KB"
     assert fmt_bytes(28.5 * 1024**3) == "28.5 GB"
+
+
+def test_fmt_datetime_is_brazilian():
+    from docbridge.progress import fmt_datetime
+
+    assert fmt_datetime("2026-11-28T11:30:26") == "28/11/2026 11:30:26"
+    assert fmt_datetime("2026-11-28T11:30:26.123456+00:00") == "28/11/2026 11:30:26"
+    assert fmt_datetime(None) == "—"
+    assert fmt_datetime("não é data") == "não é data"

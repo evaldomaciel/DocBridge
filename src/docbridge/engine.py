@@ -429,4 +429,6 @@ class LoadEngine:
         self.db.execute(
             "UPDATE execucao SET finalizada_em = ?, resultado = ? WHERE id = ?", (now_iso(), reason, self.execucao_id)
         )
+        # eventos de depois (próxima importação, decisões de conflito) não pertencem a esta execução
+        self.events.execucao_id = None
         return RunResult(self.execucao_id, state["processed"], reason, carga_counts(self.db, carga_id))

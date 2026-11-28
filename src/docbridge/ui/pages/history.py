@@ -15,6 +15,7 @@ from PySide6.QtCore import Qt
 from docbridge.conflicts import pending_conflicts
 from docbridge.csvio import write_csv
 from docbridge.history import carga_events, csv_columns, list_cargas, write_execution_summary
+from docbridge.progress import fmt_datetime
 from docbridge.reports import REPORTS, export_report, export_vinculo, reconcile
 from docbridge.ui.dialogs import CSV_FILTER
 from docbridge.ui.widgets import Page, RowsModel, fluig_message, make_table, selected_source_rows, status_label
@@ -106,7 +107,7 @@ class HistoryPage(Page):
         self.cargas = list_cargas(self.session.db)
         self.carga_model.set_rows(
             [
-                [c.id, c.nome, c.importada_em, c.usuario, c.linhas, c.enviados, c.pendentes, c.falhas, c.rejeitados, c.estado]
+                [c.id, c.nome, fmt_datetime(c.importada_em), c.usuario, c.linhas, c.enviados, c.pendentes, c.falhas, c.rejeitados, c.estado]
                 for c in self.cargas
             ],
             keys=[c.id for c in self.cargas],
@@ -125,7 +126,7 @@ class HistoryPage(Page):
             self.event_model.set_rows([])
         else:
             events = carga_events(self.session.db, carga.id, self.level.currentData())
-            self.event_model.set_rows([[e["quando"], e["nivel"], e["tipo"], e["mensagem"]] for e in events])
+            self.event_model.set_rows([[fmt_datetime(e["quando"]), e["nivel"], e["tipo"], e["mensagem"]] for e in events])
         self._update_buttons()
 
     def _update_buttons(self) -> None:

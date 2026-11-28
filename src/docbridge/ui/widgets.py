@@ -111,17 +111,40 @@ class FilterProxy(QSortFilterProxyModel):
     def source_rows(self) -> list[int]:
         return [self.mapToSource(self.index(i, 0)).row() for i in range(self.rowCount())]
 
+    def lessThan(self, left: QModelIndex, right: QModelIndex) -> bool:
+        """Ordena pelo valor original: números como números (9 antes de 37), textos sem diferenciar maiúsculas."""
+        a, b = left.data(Qt.UserRole), right.data(Qt.UserRole)
+        if isinstance(a, (int, float)) and isinstance(b, (int, float)):
+            return a < b
+        return ("" if a is None else str(a)).casefold() < ("" if b is None else str(b)).casefold()
+
+
+MAX_COLUMN_WIDTH = 360
+
+
+def _fit_columns(table: QTableView) -> None:
+    """Ajusta cada coluna ao conteúdo (amostra das primeiras linhas), sem passar de MAX_COLUMN_WIDTH."""
+    table.resizeColumnsToContents()
+    for column in range(table.model().columnCount()):
+        if table.columnWidth(column) > MAX_COLUMN_WIDTH:
+            table.setColumnWidth(column, MAX_COLUMN_WIDTH)
+
 
 def make_table(model: QAbstractTableModel) -> QTableView:
     table = QTableView()
     table.setModel(model)
     table.setSelectionBehavior(QAbstractItemView.SelectRows)
     table.setEditTriggers(QAbstractItemView.NoEditTriggers)
-    table.setSortingEnabled(isinstance(model, QSortFilterProxyModel))
     table.setAlternatingRowColors(True)
-    table.horizontalHeader().setSectionResizeMode(QHeaderView.Interactive)
-    table.horizontalHeader().setStretchLastSection(True)
+    header = table.horizontalHeader()
+    header.setSectionResizeMode(QHeaderView.Interactive)
+    header.setStretchLastSection(True)
+    header.setResizeContentsPrecision(200)  # CSV de 100 mil linhas: mede só uma amostra
     table.verticalHeader().setVisible(False)
+    if isinstance(model, QSortFilterProxyModel):
+        table.setSortingEnabled(True)
+        table.sortByColumn(0, Qt.AscendingOrder)
+    model.modelReset.connect(lambda: _fit_columns(table))
     return table
 
 

@@ -175,7 +175,8 @@ def import_csv(
         suspicious = suspicious_folder_keys([r.get(m.pasta, "").strip() for r in data.rows])
         if suspicious:
             summary.avisos.append(
-                f"{len(suspicious)} valores da coluna de pasta têm 13 dígitos (zero à esquerda perdido?). Ex.: {suspicious[0]}"
+                (f"{len(suspicious)} valor da coluna de pasta tem" if len(suspicious) == 1 else f"{len(suspicious)} valores da coluna de pasta têm")
+                + f" 13 dígitos (zero à esquerda perdido?). Ex.: {suspicious[0]}"
             )
         for aviso in summary.avisos:
             events.emit("AVISO", "IMPORTACAO_AVISO", aviso)
