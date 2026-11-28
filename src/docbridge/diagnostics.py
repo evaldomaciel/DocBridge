@@ -50,6 +50,10 @@ def _interface() -> Check:
     session.close()
     if pages != 7:
         return Check("interface", "erro", f"{pages} telas montadas, esperado 7")
+    from PySide6.QtCore import QLibraryInfo, QLocale, QTranslator
+
+    if not QTranslator().load(QLocale("pt_BR"), "qtbase", "_", QLibraryInfo.path(QLibraryInfo.TranslationsPath)):
+        return Check("interface", "aviso", "traduções do Qt ausentes: botões padrão aparecem em inglês")
     return Check("interface", "ok", f"7 telas montadas; PySide6 {pyside_version}; plataforma {QApplication.platformName()}")
 
 

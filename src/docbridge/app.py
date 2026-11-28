@@ -7,11 +7,22 @@ from __future__ import annotations
 
 import sys
 
+from PySide6.QtCore import QLibraryInfo, QLocale, QTranslator
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
 from docbridge import __version__
 from docbridge.assets import resource_path
+
+
+def install_translations(app: QApplication) -> bool:
+    """Botões e textos padrão do Qt (Fechar, Sim, Não, Cancelar…) em português do Brasil (RNF14)."""
+    translator = QTranslator(app)
+    if not translator.load(QLocale("pt_BR"), "qtbase", "_", QLibraryInfo.path(QLibraryInfo.TranslationsPath)):
+        return False
+    app.installTranslator(translator)
+    app._docbridge_translators = [*getattr(app, "_docbridge_translators", []), translator]
+    return True
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -21,6 +32,7 @@ def main(argv: list[str] | None = None) -> int:
     app.setOrganizationName("DocBridge")
     app.setApplicationVersion(__version__)
     app.setWindowIcon(QIcon(str(resource_path("docbridge.png"))))
+    install_translations(app)
 
     if "--diagnostico" in argv:
         from docbridge.diagnostics import run_checks, write_report

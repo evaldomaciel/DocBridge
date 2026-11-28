@@ -65,9 +65,13 @@ def test_missing_vault_is_only_a_warning(qtbot):
     assert "só na memória" in checks["cofre"].detail
 
 
-def test_report_and_exit_code(tmp_path, qtbot):
+def test_report_and_exit_code(tmp_path, qapp):
     target = tmp_path / "diag.txt"
-    assert app.main(["docbridge", "--diagnostico", str(target)]) == 0
+    try:
+        assert app.main(["docbridge", "--diagnostico", str(target)]) == 0
+    finally:
+        for translator in getattr(qapp, "_docbridge_translators", []):
+            qapp.removeTranslator(translator)
     text = target.read_text(encoding="utf-8")
     assert text.startswith("DocBridge ")
     assert "[ok] https" in text
@@ -79,3 +83,18 @@ def test_report_fails_on_error(tmp_path):
     target = tmp_path / "diag.txt"
     assert write_report(target, [Check("https", "erro", "sem certificados")]) == 1
     assert "[erro] https: sem certificados" in target.read_text(encoding="utf-8")
+
+
+def test_standard_buttons_in_portuguese(qapp):
+    """RNF14: botões padrão do Qt (Fechar, Sim, Cancelar) em português, também no executável."""
+    from PySide6.QtCore import QCoreApplication
+
+    from docbridge.app import install_translations
+
+    try:
+        assert install_translations(qapp)
+        assert QCoreApplication.translate("QPlatformTheme", "Close") == "Fechar"
+        assert QCoreApplication.translate("QPlatformTheme", "Cancel") == "Cancelar"
+    finally:
+        for translator in list(getattr(qapp, "_docbridge_translators", [])):
+            qapp.removeTranslator(translator)
