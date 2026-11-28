@@ -123,6 +123,15 @@ class FluigClient:
                 return documents
             page += 1
 
+    def probe_folder(self, folder_id: int) -> int:
+        """Confirma o acesso à pasta lendo só a primeira página (1 item). Devolve o total de documentos."""
+        data = self._request(
+            "GET",
+            f"/content-management/api/v2/folders/{folder_id}/documents",
+            params={"order": "documentId", "page": 1, "pageSize": 1},
+        ).json()
+        return int(data.get("totalrecords") or 0)
+
     def _topics_response(self) -> requests.Response:
         return self._request("GET", "/ecm/api/rest/ecm/topic/list")
 

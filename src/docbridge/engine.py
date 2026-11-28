@@ -353,7 +353,7 @@ class LoadEngine:
         options = options or RunOptions()
         if pending_conflicts(self.db, carga_id):
             raise ValueError("Há conflitos sem decisão nesta carga")
-        self._stop.clear()
+        # _stop não é limpo aqui: um Parar pedido antes de a thread começar precisa valer.
         self._running.set()
         self._consecutive_failures = 0
         self.execucao_id = self.db.insert(
@@ -425,6 +425,7 @@ class LoadEngine:
             thread.join()
 
         reason = state["reason"] or ("PARADA" if self._stop.is_set() and not work.empty() else "CONCLUIDA")
+        self._stop.clear()
         self.db.execute(
             "UPDATE execucao SET finalizada_em = ?, resultado = ? WHERE id = ?", (now_iso(), reason, self.execucao_id)
         )

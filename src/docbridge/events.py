@@ -6,12 +6,14 @@ import logging
 from datetime import datetime
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 from urllib.parse import urlsplit, urlunsplit
 
 from docbridge.db import Database, now_iso
 
 LEVELS = {"INFO": logging.INFO, "AVISO": logging.WARNING, "ERRO": logging.ERROR}
+
+Listener = Callable[[str, str, str], None]
 
 
 def strip_query(url: str) -> str:
@@ -24,6 +26,7 @@ class EventLog:
     def __init__(self, db: Database, log_dir: Path | None = None) -> None:
         self.db = db
         self.execucao_id: int | None = None
+        self._listeners: list[Listener] = []
         self.logger = logging.getLogger(f"docbridge.events.{id(self)}")
         self.logger.setLevel(logging.INFO)
         self.logger.propagate = False
@@ -62,6 +65,16 @@ class EventLog:
             ),
         )
         self.logger.log(LEVELS[nivel], "%s %s", tipo, mensagem)
+        for listener in list(self._listeners):
+            listener(nivel, tipo, mensagem)
+
+    def add_listener(self, listener: Listener) -> None:
+        """listener(nivel, tipo, mensagem) é chamado após cada evento, na thread que o emitiu."""
+        self._listeners.append(listener)
+
+    def remove_listener(self, listener: Listener) -> None:
+        if listener in self._listeners:
+            self._listeners.remove(listener)
 
     def log_http(self, method: str, url: str, status: int | None) -> None:
         self.logger.info("%s %s %s", method, strip_query(url), status)

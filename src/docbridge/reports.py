@@ -83,7 +83,8 @@ class Estimate:
 PENDING = "('PENDENTE', 'FALHA', 'ENVIANDO')"
 
 
-def estimate(db: Database, carga_id: int, settings: Settings, workers: int) -> Estimate:
+def estimate(db: Database, carga_id: int, settings: Settings, workers: int, *, edit: bool | None = None) -> Estimate:
+    """edit=None usa a opção da carga; True/False simula com ou sem a edição após publicar (RF03)."""
     files = db.one(
         f"SELECT COUNT(*) AS n, COALESCE(SUM(tamanho_bytes), 0) AS b FROM arquivo WHERE carga_id = ? AND status IN {PENDING}",
         (carga_id,),
@@ -94,7 +95,7 @@ def estimate(db: Database, carga_id: int, settings: Settings, workers: int) -> E
         f"FROM arquivo a JOIN fornecedor f ON f.id = a.fornecedor_id WHERE a.carga_id = ? AND a.status IN {PENDING}",
         (carga_id,),
     )
-    edits = db.one("SELECT editar_apos_publicar FROM carga WHERE id = ?", (carga_id,))[0]
+    edits = db.one("SELECT editar_apos_publicar FROM carga WHERE id = ?", (carga_id,))[0] if edit is None else edit
     n = files["n"]
     requests = n + folders["checar"] + folders["criar"] + ((n + edits_pending) if edits else 0)
     sequential = requests * settings.request_overhead_s + files["b"] / settings.throughput_bytes_s
@@ -107,6 +108,13 @@ def estimate(db: Database, carga_id: int, settings: Settings, workers: int) -> E
         sequential_s=sequential,
         parallel_s=sequential / max(1, workers),
     )
+
+
+def estimate_draft(files: int, folders: int, total_bytes: int, settings: Settings, workers: int, *, edit: bool) -> float:
+    """Segundos estimados antes de importar (tela 3): conta busca + criação para todas as pastas."""
+    requests = files + 2 * folders + (files if edit else 0)
+    sequential = requests * settings.request_overhead_s + total_bytes / settings.throughput_bytes_s
+    return sequential / max(1, workers)
 
 
 @dataclass
