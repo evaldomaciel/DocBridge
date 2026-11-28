@@ -1,13 +1,19 @@
 """Motor de envio: estado gravado antes e depois de cada requisição; nunca duplicar (spec seção 6)."""
 from __future__ import annotations
 
+import getpass
 import json
+import platform
+import queue
 import random
 import threading
 import time
-from datetime import datetime
+from dataclasses import asdict, dataclass
+from datetime import datetime, timedelta
+from datetime import time as dtime
 from typing import Callable
 
+from docbridge.conflicts import pending_conflicts
 from docbridge.db import Database, now_iso
 from docbridge.events import EventLog
 from docbridge.fluig import FluigError
@@ -23,6 +29,29 @@ DELETE_RETRYABLE = (408, 429, 502, 503, 504)
 
 class AuthError(Exception):
     """401: credenciais, token ou relógio. A execução inteira deve parar."""
+
+
+@dataclass
+class RunOptions:
+    workers: int = 2
+    limit: int | None = None
+    fornecedor_chave: str | None = None
+    stop_at: dtime | None = None
+
+
+@dataclass
+class RunResult:
+    execucao_id: int
+    processed: int
+    reason: str
+    counts: dict[str, int]
+
+
+def carga_counts(db: Database, carga_id: int) -> dict[str, int]:
+    return {
+        r["status"]: r["n"]
+        for r in db.query("SELECT status, COUNT(*) AS n FROM arquivo WHERE carga_id = ? GROUP BY status", (carga_id,))
+    }
 
 
 class LoadEngine:
@@ -46,6 +75,9 @@ class LoadEngine:
         self.execucao_id: int | None = None
         self._fail_lock = threading.Lock()
         self._consecutive_failures = 0
+        self._stop = threading.Event()
+        self._running = threading.Event()
+        self._running.set()
 
     # ---- utilitários -------------------------------------------------
 
@@ -265,3 +297,135 @@ class LoadEngine:
             if old["status"] not in ("SUBSTITUIDO", "REMOCAO_FALHOU"):
                 self._remove_old(row)
         return "ENVIADO"
+
+    # ---- execução da carga -------------------------------------------
+
+    def request_stop(self) -> None:
+        self._stop.set()
+
+    def pause(self) -> None:
+        self._running.clear()
+
+    def resume(self) -> None:
+        self._running.set()
+
+    def _stop_datetime(self, stop_at: dtime | None) -> datetime | None:
+        if stop_at is None:
+            return None
+        start = self.now()
+        moment = datetime.combine(start.date(), stop_at)
+        if moment <= start:
+            moment += timedelta(days=1)
+        return moment
+
+    def recover_orphans(self, carga_id: int) -> int:
+        """ENVIANDO órfão: confere na pasta antes de reenviar (spec seção 6)."""
+        recovered = 0
+        rows = self.db.query(
+            "SELECT a.*, c.editar_apos_publicar, f.folder_id FROM arquivo a JOIN carga c ON c.id = a.carga_id "
+            "JOIN fornecedor f ON f.id = a.fornecedor_id WHERE a.carga_id = ? AND a.status = 'ENVIANDO'",
+            (carga_id,),
+        )
+        for row in rows:
+            if row["folder_id"] is None:
+                self._update(row["id"], status="PENDENTE")
+                continue
+            try:
+                found = self._call(lambda: self._find_uploaded(row, row["folder_id"]))
+            except FluigError as exc:
+                self.events.emit(
+                    "ERRO", "CONFERENCIA_FALHOU", f"Não foi possível conferir {row['nome_publicado']}: {exc}", arquivo_id=row["id"]
+                )
+                continue
+            if found:
+                self._record_upload(row, found)
+                recovered += 1
+            else:
+                self._update(row["id"], status="PENDENTE")
+        return recovered
+
+    def run(
+        self,
+        carga_id: int,
+        options: RunOptions | None = None,
+        on_progress: Callable[[dict[str, int]], None] | None = None,
+    ) -> RunResult:
+        options = options or RunOptions()
+        if pending_conflicts(self.db, carga_id):
+            raise ValueError("Há conflitos sem decisão nesta carga")
+        self._stop.clear()
+        self._running.set()
+        self._consecutive_failures = 0
+        self.execucao_id = self.db.insert(
+            "INSERT INTO execucao (carga_id, iniciada_em, acao, parametros, maquina, usuario) VALUES (?, ?, ?, ?, ?, ?)",
+            (carga_id, now_iso(), "ENVIAR", json.dumps(asdict(options), default=str), platform.node(), getpass.getuser()),
+        )
+        self.events.execucao_id = self.execucao_id
+        self.recover_orphans(carga_id)
+
+        sql = (
+            "SELECT a.id FROM arquivo a JOIN fornecedor f ON f.id = a.fornecedor_id WHERE a.carga_id = ? "
+            "AND a.status IN ('PENDENTE', 'FALHA', 'ENVIANDO', 'EDICAO_PENDENTE')"
+        )
+        params: list = [carga_id]
+        if options.fornecedor_chave:
+            sql += " AND f.chave = ?"
+            params.append(options.fornecedor_chave)
+        sql += " ORDER BY a.id"
+        if options.limit:
+            sql += " LIMIT ?"
+            params.append(options.limit)
+        work: queue.Queue[int] = queue.Queue()
+        for row in self.db.query(sql, params):
+            work.put(row["id"])
+
+        stop_moment = self._stop_datetime(options.stop_at)
+        state = {"reason": None, "processed": 0}
+        state_lock = threading.Lock()
+
+        def finish(reason: str) -> None:
+            with state_lock:
+                if state["reason"] is None:
+                    state["reason"] = reason
+            self._stop.set()
+
+        def worker() -> None:
+            while not self._stop.is_set():
+                while not self._running.wait(timeout=0.2):
+                    if self._stop.is_set():
+                        return
+                if stop_moment is not None and self.now() >= stop_moment:
+                    finish("HORARIO")
+                    return
+                try:
+                    arquivo_id = work.get_nowait()
+                except queue.Empty:
+                    return
+                try:
+                    self.process_file(arquivo_id)
+                except AuthError as exc:
+                    self.events.emit("ERRO", "AUTENTICACAO", f"Execução interrompida: {exc}", arquivo_id=arquivo_id)
+                    finish("AUTENTICACAO")
+                except Exception as exc:  # erro inesperado: registra e segue
+                    self._update(arquivo_id, status="FALHA", erro=repr(exc))
+                    self.events.emit("ERRO", "ERRO_INESPERADO", repr(exc), arquivo_id=arquivo_id)
+                    self._failure()
+                with state_lock:
+                    state["processed"] += 1
+                if self._consecutive_failures >= self.settings.consecutive_failure_limit:
+                    self.events.emit("ERRO", "FALHAS_SEGUIDAS", f"{self._consecutive_failures} falhas seguidas: execução pausada")
+                    finish("FALHAS_SEGUIDAS")
+                if on_progress is not None:
+                    on_progress(carga_counts(self.db, carga_id))
+
+        threads = [threading.Thread(target=worker, daemon=True) for _ in range(max(1, options.workers))]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+
+        reason = state["reason"] or ("PARADA" if self._stop.is_set() and not work.empty() else "CONCLUIDA")
+        self.db.execute(
+            "UPDATE execucao SET finalizada_em = ?, resultado = ? WHERE id = ?", (now_iso(), reason, self.execucao_id)
+        )
+        return RunResult(self.execucao_id, state["processed"], reason, carga_counts(self.db, carga_id))
