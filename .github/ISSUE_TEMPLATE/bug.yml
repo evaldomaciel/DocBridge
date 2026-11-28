@@ -1,0 +1,49 @@
+name: Relatar um problema
+description: Algo não funciona como deveria
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado por relatar! **Não inclua credenciais, CNPJs, razão social, host ou documentos reais.**
+        Falhas de segurança: use o relato privado (aba Security), não esta issue.
+  - type: textarea
+    id: oque
+    attributes:
+      label: O que aconteceu
+      description: Descreva o problema e o que você esperava que acontecesse.
+    validations:
+      required: true
+  - type: textarea
+    id: passos
+    attributes:
+      label: Como reproduzir
+      placeholder: |
+        1. Tela 2, escolher um CSV com ...
+        2. Clicar em ...
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Mensagem de erro ou trecho do log
+      description: Da pasta `logs` ao lado do `.db`. Revise antes de colar e troque dados reais por fictícios.
+      render: text
+  - type: input
+    id: versao
+    attributes:
+      label: Versão do DocBridge
+      placeholder: "0.1.0 (menu Ajuda → Sobre)"
+    validations:
+      required: true
+  - type: dropdown
+    id: sistema
+    attributes:
+      label: Sistema operacional
+      options: [Windows 10, Windows 11, Linux]
+    validations:
+      required: true
+  - type: input
+    id: fluig
+    attributes:
+      label: Versão do Fluig (se souber)

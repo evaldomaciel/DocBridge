@@ -7,6 +7,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+# pull requests de forks rodam só com leitura
+permissions:
+  contents: read
+
 jobs:
   build:
     strategy:

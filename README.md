@@ -172,6 +172,13 @@ python scripts/make_icon.py
 - [Especificação técnica](docs/especificacao.md) — requisitos, arquitetura,
   telas, banco de controle e referência da API do Fluig.
 
+## Contribuindo
+
+Contribuições são bem-vindas! Leia o [guia de contribuição](CONTRIBUTING.md)
+antes de abrir um pull request. Todo pull request passa pelos testes
+automáticos e pela aprovação do mantenedor antes de entrar na `main`.
+Falhas de segurança: veja a [política de segurança](SECURITY.md).
+
 ## Licença
 
 [MIT](LICENSE).
