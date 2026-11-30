@@ -167,6 +167,8 @@ python scripts/make_icon.py
 
 ## Documentação
 
+- [Manual de operação](docs/manual/README.md) — passo a passo ilustrado de
+  uma carga, da instalação à conferência final.
 - [Manual do usuário](src/docbridge/resources/manual.md) — também no menu
   **Ajuda → Manual do usuário** (F1) da aplicação.
 - [Especificação técnica](docs/especificacao.md) — requisitos, arquitetura,
