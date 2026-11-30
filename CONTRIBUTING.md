@@ -39,6 +39,9 @@ Todo pull request passa por:
 - **Revisão e aprovação do mantenedor** ([CODEOWNERS](.github/CODEOWNERS)).
   Nada entra na `main` sem aprovação.
 
+O que acontece depois (revisão, integração e publicação de versões) está no
+[manual de manutenção](docs/manutencao.md).
+
 ## Padrões do projeto
 
 - **Testes:** toda mudança de comportamento vem com teste. Os testes não acessam

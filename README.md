@@ -173,6 +173,8 @@ python scripts/make_icon.py
   **Ajuda → Manual do usuário** (F1) da aplicação.
 - [Especificação técnica](docs/especificacao.md) — requisitos, arquitetura,
   telas, banco de controle e referência da API do Fluig.
+- [Manual de manutenção](docs/manutencao.md) — para mantenedores: revisão de
+  pull requests, Dependabot, publicação de versões e relatos de segurança.
 
 ## Contribuindo
 
